@@ -1,0 +1,2 @@
+#!/bin/sh
+diff -rN -U 0 $1 $2|remap-log -O$1 -N$2
