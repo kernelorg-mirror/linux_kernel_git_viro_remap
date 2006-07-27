@@ -30,7 +30,7 @@
 #include <limits.h>
 
 char *prefix1 = "a/", *prefix2 = "b/";
-char *from_prefix = "", *old_prefix = "O:", *new_prefix = "N:";
+char *from_prefix = "", *old_prefix = "O:", *new_prefix = "";
 size_t from_len = 0;
 
 char *line;

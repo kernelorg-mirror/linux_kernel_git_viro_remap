@@ -1,2 +1,2 @@
 #!/bin/sh
-GIT_DIFF_OPTS="-u 0" git diff -M "$@"
+GIT_DIFF_OPTS="-u 0" git diff -M "$@"|remap-log
