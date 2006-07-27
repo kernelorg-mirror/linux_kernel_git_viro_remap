@@ -30,8 +30,7 @@
 #include <limits.h>
 
 char *prefix1 = "a/", *prefix2 = "b/";
-char *from_prefix = "", *old_prefix = "O:", *new_prefix = "";
-size_t from_len = 0;
+char *old_prefix = "O:";
 
 char *line;
 size_t size;
@@ -252,19 +251,17 @@ void mapline(void)
 	char *s1, *s2;
 	char *name;
 
-	if (strncmp(line, from_prefix, from_len))
-		goto noise;
-	s1 = strchr(line + from_len, ':');
+	s1 = strchr(line, ':');
 	if (!s1)
 		goto noise;
-	s2 = strchr(line + from_len, ' ');
+	s2 = strchr(line, ' ');
 	if (s2 && s2 < s1)
 		goto noise;
 	l = strtoul(s1 + 1, &s2, 10);
 	if (s2 == s1 + 1 || *s2 != ':' || !l || l > INT_MAX)
 		goto noise;
 	*s1++ = *s2++ = '\0';
-	name = line + from_len;
+	name = line;
 	map = find_map(name);
 	if (!map)
 		goto new;
@@ -276,11 +273,11 @@ void mapline(void)
 		goto old;
 	l += range->to - range->from;
 new:
-	printf("%s%s:%lu:%s\n", new_prefix, name, l, s2);
+	printf("%s:%lu:%s\n", name, l, s2);
 	return;
 old:
 	s1[-1] = s2[-1] = ':';
-	printf("%s%s\n", old_prefix, line + from_len);
+	printf("%s%s\n", old_prefix, line);
 	return;
 noise:
 	printf("%s\n", line);
@@ -471,15 +468,8 @@ int main(int argc, char **argv)
 			prefix2[len] = '/';
 			prefix2[len + 1] = '\0';
 			break;
-		case 'p':
-			from_prefix = arg;
-			from_len = len;
-			break;
 		case 'o':
 			old_prefix = arg;
-			break;
-		case 'n':
-			new_prefix = arg;
 			break;
 		default:
 		Eargs:
