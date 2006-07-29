@@ -28,12 +28,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 char *prefix1 = "a/", *prefix2 = "b/";
 char *old_prefix = "O:";
 
 char *line;
-size_t size;
 
 void die(char *s)
 {
@@ -51,30 +52,61 @@ void Eio(void)
 	die("IO error");
 }
 
-int getline(FILE *f)
+enum {SIZE = 4096};
+
+char *buffer;
+int getline(int fd)
 {
-	char *s;
-	if (!fgets(line, size, f)) {
-		if (!feof(f))
+	static char *end, *end_buffer, *next;
+	static size_t size;
+	ssize_t count;
+
+	if (!buffer) {
+		next = end = buffer = malloc(size = SIZE);
+		if (!buffer)
+			Enomem();
+		end_buffer = buffer + SIZE;
+	}
+	line = next;
+
+	while (1) {
+		if (next < end) {
+			next = memchr(next, '\n', end - next);
+			if (next) {
+				*next++ = '\0';
+				return 1;
+			}
+		}
+		if (end == end_buffer) {
+			size_t n = line - buffer;
+			if (n >= SIZE) {
+				n -= n % SIZE;
+				memmove(line - n, line, end - line);
+				line -= n;
+				end -= n;
+			} else {
+				char *p = malloc(size *= 2);
+				if (!p)
+					Enomem();
+				memcpy(p + n, line, end - line);
+				line = p + n;
+				end = p + (end - buffer);
+				free(buffer);
+				buffer = p;
+				end_buffer = p + size;
+			}
+		}
+		next = end;
+		count = read(fd, end, end_buffer - end);
+		if (!count)
+			break;
+		if (count < 0)
 			Eio();
-		return 0;
+		end += count;
 	}
-	for (s = line + strlen(line); s[-1] != '\n'; s = s + strlen(s)) {
-		if (s == line + size - 1) {
-			line = realloc(line, 2 * size);
-			if (!line)
-				Enomem();
-			s = line + size - 1;
-			size *= 2;
-		}
-		if (!fgets(s, size - (s - line), f)) {
-			if (!feof(f))
-				Eio();
-			return 1;
-		}
-	}
-	s[-1] = '\0';
-	return 1;
+
+	*end = '\0';
+	return line != end;
 }
 
 /* to == 0 -> deletion */
@@ -168,12 +200,12 @@ void parse_map(char *name)
 	struct file_map *map = NULL;
 	struct range_map *range;
 	char *s;
-	FILE *f;
+	int fd;
 
-	f = fopen(name, "r");
-	if (!f)
+	fd = open(name, O_RDONLY);
+	if (fd < 0)
 		die("can't open map");
-	while (getline(f)) {
+	while (getline(fd)) {
 		if (line[0] == 'D') {
 			if (map && !hash_map(map))
 				goto Ebadmap;
@@ -222,7 +254,7 @@ void parse_map(char *name)
 	}
 	if (map && !hash_map(map))
 		goto Ebadmap;
-	fclose(f);
+	close(fd);
 	return;
 Ebadmap:
 	die("bad map");
@@ -353,7 +385,7 @@ void parse_diff(void)
 	};
 	size_t len1 = strlen(prefix1), len2 = strlen(prefix2);
 
-	while (getline(stdin)) {
+	while (getline(0)) {
 		if (skipping > 0) {
 			switch (line[0]) {
 			case '+':
@@ -441,10 +473,6 @@ int main(int argc, char **argv)
 	char opt;
 	char *arg;
 	size_t len;
-	size = 256;
-	line = malloc(size);
-	if (!line)
-		Enomem();
 	for (argc--, argv++; argc; argc--, argv++) {
 		if (argv[0][0] != '-') {
 			map_name = argv[0];
@@ -490,7 +518,8 @@ int main(int argc, char **argv)
 		parse_diff();
 	} else {
 		parse_map(map_name);
-		while (getline(stdin))
+		buffer = NULL;
+		while (getline(0))
 			mapline();
 	}
 	return 0;
