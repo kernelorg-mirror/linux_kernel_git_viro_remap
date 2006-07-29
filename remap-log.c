@@ -84,6 +84,7 @@ struct range_map {
 
 struct file_map {
 	char *name;
+	size_t name_len;
 	struct file_map *next;
 	char *new_name;
 	int count;
@@ -99,9 +100,11 @@ struct file_map *alloc_map(char *name)
 	map = malloc(sizeof(struct file_map) + 16 * sizeof(struct range_map));
 	if (!map)
 		Enomem();
-	map->name = map->new_name = strdup(name);
+	map->name_len = strlen(name);
+	map->name = map->new_name = malloc(map->name_len + 1);
 	if (!map->name)
 		Enomem();
+	memcpy(map->name, name, map->name_len + 1);
 	map->count = 0;
 	map->allocated = 16;
 	map->next = NULL;
@@ -110,10 +113,10 @@ struct file_map *alloc_map(char *name)
 }
 
 /* this is 32bit FNV1 */
-uint32_t FNV_hash(char *name)
+uint32_t FNV_hash(char *name, size_t len)
 {
 	uint32_t n = 0x811c9dc5;
-	while (*name) {
+	while (len--) {
 		unsigned char c = *name++;
 		n *= 0x01000193;
 		n ^= c;
@@ -125,11 +128,13 @@ struct file_map *hash[1024];
 
 int hash_map(struct file_map *map)
 {
-	int n = FNV_hash(map->name) % 1024;
+	size_t len = map->name_len;
+	char *name = map->name;
+	int n = FNV_hash(name, len) % 1024;
 	struct file_map **p = &hash[n];
 
 	while (*p) {
-		if (!strcmp((*p)->name, map->name))
+		if ((*p)->name_len == len && !memcmp((*p)->name, name, len))
 			return 0;
 		p = &(*p)->next;
 	}
@@ -141,17 +146,18 @@ int hash_map(struct file_map *map)
 	return 1;
 }
 
-struct file_map *find_map(char *name)
+struct file_map *find_map(char *name, size_t len)
 {
 	static struct file_map *last = NULL;
-	int n = FNV_hash(name) % 1024;
+	int n = FNV_hash(name, len) % 1024;
 	struct file_map *p;
 
-	if (last && !strcmp(last->name, name))
+	if (last && last->name_len == len && !memcmp(last->name, name, len))
 		return last;
 
-	for (p = hash[n]; p && strcmp(p->name, name); p = p->next)
-		;
+	for (p = hash[n]; p; p = p->next)
+		if (p->name_len == len && !memcmp(p->name, name, len))
+			break;
 	if (p)
 		last = p;
 	return p;
@@ -270,9 +276,7 @@ void mapline(void)
 		if (more == end + 1 || !l || l > INT_MAX)
 			continue;
 
-		*end = '\0';
-		map = find_map(s);
-		*end = ':';
+		map = find_map(s, end - s);
 
 		if (!map)
 			continue;
