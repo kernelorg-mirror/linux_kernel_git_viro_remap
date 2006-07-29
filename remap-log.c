@@ -281,7 +281,7 @@ void mapline(void)
 			l += range->to - range->from;
 			printf("%s:%lu", map->new_name, l);
 		} else {
-			printf("%s%*s", old_prefix, more - s, s);
+			printf("%s%.*s", old_prefix, more - s, s);
 		}
 		s = more;
 	}
