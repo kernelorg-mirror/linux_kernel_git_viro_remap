@@ -462,6 +462,11 @@ void parse_diff(void)
 			break;
 		}
 	}
+	if (!suppress) {
+		if (!skipping)
+			printf("M %s %s\n", name1, name2);
+		printf("%d %d\n", from, to);
+	}
 	return;
 Ediff:
 	die("odd diff");
