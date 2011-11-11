@@ -55,7 +55,7 @@ void Eio(void)
 enum {SIZE = 4096};
 
 char *buffer;
-int getline(int fd)
+int get_line(int fd)
 {
 	static char *end, *end_buffer, *next;
 	static size_t size;
@@ -205,7 +205,7 @@ void parse_map(char *name)
 	fd = open(name, O_RDONLY);
 	if (fd < 0)
 		die("can't open map");
-	while (getline(fd)) {
+	while (get_line(fd)) {
 		if (line[0] == 'D') {
 			if (map && !hash_map(map))
 				goto Ebadmap;
@@ -385,7 +385,7 @@ void parse_diff(void)
 	};
 	size_t len1 = strlen(prefix1), len2 = strlen(prefix2);
 
-	while (getline(0)) {
+	while (get_line(0)) {
 		if (skipping > 0) {
 			switch (line[0]) {
 			case '+':
@@ -524,7 +524,7 @@ int main(int argc, char **argv)
 	} else {
 		parse_map(map_name);
 		buffer = NULL;
-		while (getline(0))
+		while (get_line(0))
 			mapline();
 	}
 	return 0;
